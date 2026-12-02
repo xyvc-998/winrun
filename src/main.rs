@@ -1,11 +1,26 @@
 use std::io::{IsTerminal, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Command, ExitCode};
+use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
 use winrun::detect::{Report, detect};
 use winrun::route::{self, ExtractPlan, Refusal, RunPlan};
 use winrun::sandbox::{self, Probe, Sandbox};
+
+const FRIENDLY_HELP: &str = "\
+winrun — open Windows programs on Linux, safely.
+
+First time here?      winrun setup
+A file in hand?       winrun FILE            asks before running anything
+Safest option:        winrun extract FILE    unpacks, never runs
+What is this file?    winrun inspect FILE
+Drag & drop window:   winrun gui
+Something wrong?      winrun doctor
+
+Full options: winrun --help
+";
+
+mod gui;
 
 #[derive(Parser)]
 #[command(
@@ -48,6 +63,10 @@ enum Cmd {
         #[arg(short = 'y', long)]
         yes: bool,
     },
+    /// One-time setup: register double-click handling, plain-language status
+    Setup,
+    /// Drag-&-drop window over the same core
+    Gui,
     /// Check host dependencies
     Doctor,
     /// Claim .exe/.msi file types for winrun (opt-in)
@@ -65,12 +84,20 @@ fn main() -> ExitCode {
         eprintln!("winrun: internal error (bug): {info}");
         std::process::exit(30);
     }));
+    let mut args: Vec<String> = std::env::args().collect();
+    // No arguments at all → the friendly start-here card (M8), not a wall of
+    // clap flags.
+    if args.len() <= 1 {
+        print!("{}", FRIENDLY_HELP);
+        return ExitCode::SUCCESS;
+    }
     // binfmt compatibility: the kernel invokes `winrun <file>` (layout from
     // `register --print-binfmt`); rewrite it to the `run` subcommand so the
     // confirm gate and sandbox apply exactly as for an explicit `run`.
-    let mut args: Vec<String> = std::env::args().collect();
     if args.len() >= 2 {
-        let known = ["inspect", "extract", "run", "register", "doctor", "help"];
+        let known = [
+            "inspect", "extract", "run", "register", "setup", "doctor", "gui", "help",
+        ];
         if !known.contains(&args[1].as_str()) && !args[1].starts_with('-') {
             let idx = (1..args.len()).find(|&i| Path::new(&args[i]).exists());
             if let Some(i) = idx {
@@ -88,6 +115,8 @@ fn main() -> ExitCode {
             no_sandbox,
             yes,
         } => run_cmd(&file, prefix.as_deref(), no_sandbox, yes, cli.json),
+        Cmd::Setup => setup_cmd(),
+        Cmd::Gui => gui::run(),
         Cmd::Doctor => doctor(),
         Cmd::Register { print_binfmt } => register_cmd(print_binfmt),
     }
@@ -166,7 +195,15 @@ fn extract_cmd(path: &Path, out: Option<&Path>, json: bool) -> ExitCode {
             if json {
                 println!("{}", action_json(path, "extract", tool.bin(), &args, None));
             }
-            ExitCode::from(winrun::exec::extract(tool, &args))
+            let code = winrun::exec::extract(tool, &args);
+            if code == 0 {
+                eprintln!(
+                    "winrun: extracted {} file(s) to {}",
+                    count_files(&dir),
+                    dir.display()
+                );
+            }
+            ExitCode::from(code)
         }
         ExtractPlan::Stop(refusal) => stop(path, &refusal, json),
     }
@@ -275,10 +312,22 @@ fn run_cmd(
                     }
                 }
             };
+            let fresh_prefix = !prefix.join("system.reg").exists();
+            if fresh_prefix {
+                eprintln!("winrun: preparing a fresh Wine prefix (first time only)…");
+            }
             if let Err((code, msg)) = winrun::prefix::ensure(&prefix) {
                 eprintln!("winrun: {msg}");
                 return ExitCode::from(code);
             }
+            eprintln!(
+                "winrun: launching {} (a moment please)…",
+                if active.is_some() {
+                    "in the sandbox"
+                } else {
+                    "with full access"
+                }
+            );
             if json {
                 println!("{}", run_json(path, &wine_args, &prefix, active.is_some()));
             }
@@ -301,6 +350,12 @@ fn run_cmd(
                 };
                 eprintln!(
                     "winrun: harvested {harvested} Start-Menu shortcut(s) into the applications menu{skipped_note}"
+                );
+            }
+            if code == 0 {
+                eprintln!(
+                    "winrun: finished OK in {} ms",
+                    started.elapsed().as_millis()
                 );
             }
             ExitCode::from(code)
@@ -380,52 +435,95 @@ fn register_cmd(print_binfmt: bool) -> ExitCode {
     }
 }
 
+fn setup_cmd() -> ExitCode {
+    println!("winrun setup — one-time setup\n");
+    let data = match winrun::prefix::data_dir() {
+        Ok(d) => d,
+        Err((code, msg)) => {
+            eprintln!("winrun: {msg}");
+            return ExitCode::from(code);
+        }
+    };
+    let exe = match std::env::current_exe() {
+        Ok(e) => e,
+        Err(e) => {
+            eprintln!("winrun: cannot locate own binary: {e}");
+            return ExitCode::from(30);
+        }
+    };
+
+    println!("[1/3] double-click handling");
+    match winrun::desktop::register(&data, None, &exe) {
+        Ok(lines) => {
+            for line in &lines {
+                println!("      {line}");
+            }
+        }
+        Err((code, msg)) => {
+            println!("      failed: {msg}");
+            return ExitCode::from(code);
+        }
+    }
+
+    println!("[2/3] dependencies");
+    let deps = winrun::check::deps();
+    for d in &deps {
+        if d.ok {
+            println!("      ✓ {}", d.bin);
+        } else {
+            println!("      ✗ {} — install: pacman -S {}", d.bin, d.pkg);
+        }
+    }
+
+    println!("[3/3] double-click check");
+    let handler = winrun::check::handler_registered();
+    match handler {
+        Some(true) => println!("      ✓ .exe/.msi files now open with winrun (sandboxed)"),
+        Some(false) => println!("      ✗ not active — see the lines above"),
+        None => println!("      ✗ xdg-mime missing — install: pacman -S xdg-utils"),
+    }
+
+    if deps.iter().all(|d| d.ok) && handler == Some(true) {
+        println!("\nDone. Double-click any .exe or .msi — or try: winrun gui");
+        ExitCode::SUCCESS
+    } else {
+        println!("\nNot ready yet — fix the ✗ lines above, then run: winrun setup");
+        ExitCode::from(12)
+    }
+}
+
+fn count_files(dir: &Path) -> usize {
+    let mut n = 0;
+    if let Ok(rd) = std::fs::read_dir(dir) {
+        for e in rd.flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                n += count_files(&p);
+            } else {
+                n += 1;
+            }
+        }
+    }
+    n
+}
+
 fn doctor() -> ExitCode {
-    let checks = [
-        ("wine", "wine"),
-        ("7z", "7zip"),
-        ("innoextract", "innoextract"),
-        ("msiextract", "msitools"),
-        ("bwrap", "bubblewrap"),
-        ("xdg-mime", "xdg-utils"),
-    ];
-    for (bin, pkg) in checks {
-        let ok = Command::new("sh")
-            .args(["-c", &format!("command -v {bin}")])
-            .status()
-            .map(|s| s.success())
-            .unwrap_or(false);
-        let state = if ok { "OK     " } else { "MISSING" };
-        println!("{state} {bin:<12} pacman -S {pkg}");
+    let deps = winrun::check::deps();
+    for d in &deps {
+        let state = if d.ok { "OK     " } else { "MISSING" };
+        println!("{state} {:<12} pacman -S {}", d.bin, d.pkg);
+    }
+    match winrun::check::handler_registered() {
+        Some(true) => println!("OK      double-click   registered — .exe/.msi open with winrun"),
+        Some(false) => println!("MISSING double-click   not registered — run: winrun setup"),
+        None => println!("MISSING double-click   xdg-mime unavailable — install xdg-utils"),
     }
     ExitCode::SUCCESS
 }
 
 fn print_report(path: &Path, size: usize, report: &Report) {
     println!("{}", path.display());
-    println!("  size:   {size} bytes");
-    match report.machine {
-        Some(machine) => println!(
-            "  type:   PE machine=0x{machine:x} sections={} clr={}",
-            report.sections,
-            yes_no(report.clr)
-        ),
-        None => println!("  type:   {}", report.kind),
-    }
-    println!("  engine: {}", report.engine.as_str());
-    if let Some(why) = report.unsafe_import {
-        println!("  danger: {why}");
-    }
-    for m in &report.markers {
-        println!(
-            "  marker  {:?} @0x{:x} -> {}",
-            m.needle, m.offset, m.section
-        );
-    }
-}
-
-fn yes_no(v: bool) -> &'static str {
-    if v { "yes" } else { "no" }
+    print!("{}", winrun::detect::describe(report, size));
 }
 
 fn report_json(path: &Path, size: usize, report: &Report) -> String {

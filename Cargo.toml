@@ -5,6 +5,7 @@ edition = "2024"
 
 [dependencies]
 clap = { version = "4.6.10", features = ["derive"] }
+eframe = "0.38.0"
 goblin = "0.10"
 sha2 = "0.11.3"
 thiserror = "2.0.21"

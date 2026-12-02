@@ -12,7 +12,7 @@ Non-goals (v1): GUI (separate decision later), auto-installing binfmt, Proton/St
 - Names carry the domain: `engine_of`, `route_for`, `extract_inno`, `refuse_reason`. No `utils`/`helpers`.
 - Comments only for non-obvious *why*, citing the finding (e.g. "scan overlay too: Inno markers live in `.data`/overlay").
 - Errors say what failed, on what, and what to do next — goblin's standard ("Buffer is too short for 82 sections"), never "an error occurred".
-- Dependencies: `goblin`, `clap`, `thiserror`, `sha2` (**stated reason:** content-addressed prefix slugs — two different files named `setup.exe` must never share a Wine prefix, §6). Nothing else without a stated reason in this spec.
+- Dependencies: `goblin`, `clap`, `thiserror`, `sha2` (**stated reason:** content-addressed prefix slugs — two different files named `setup.exe` must never share a Wine prefix, §6), `eframe` (**stated reason:** the `gui` drag-drop window, owner-approved M8 — pure-Rust immediate-mode UI with native file drop; no webview/npm as Tauri needs, no system GTK dev headers as gtk-rs needs). Nothing else without a stated reason in this spec.
 - Gate: `cargo fmt --check && cargo clippy -- -D warnings && cargo test` green every milestone.
 - Build layout: repo lives on exFAT (WD Elements) — no exec bits there, so every cargo command runs with `export CARGO_TARGET_DIR=/home/xyvc/winrun-target` (root disk). `core.filemode=false` already set in the repo. Only this folder is ever written on that drive — the `ios/` project on the same disk is off-limits.
 - Library paths: no `unwrap()`; refusals and failures are values, not panics (proven class: 243 hostile inputs, 0 panics — §5.3).
@@ -27,11 +27,15 @@ winrun run <FILE> [--prefix NAME] [--no-sandbox] [--yes]
 winrun register [--print-binfmt]     claim .exe/.msi MIME types via xdg-mime;
                                      --print-binfmt prints the root line, never installs it
 winrun doctor                        check deps: wine, innoextract, 7z, msiextract, bwrap
+winrun setup                         one-time: register double-click handling + plain-language status
+winrun gui                           drag-&-drop window over the same core
 ```
 Global: `-v` (log to stderr), `--json` (machine-readable output on inspect/route).
 Exit codes are the contract; stdout is the human report.
 
 binfmt compatibility: the kernel invokes `winrun <FILE>` (the layout printed by `register --print-binfmt`); `main` rewrites that argv shape to `run <FILE>`, so the confirmation gate and the sandbox apply unchanged.
+
+No arguments at all → a friendly start-here card (first-time guidance with examples), never a wall of clap flags.
 
 ## 3. Detection (proven — report §5.2)
 
@@ -91,7 +95,7 @@ binfmt compatibility: the kernel invokes `winrun <FILE>` (the layout printed by 
 
 ## 8. Milestones → acceptance (unchanged from plan)
 
-M1 `inspect` + detection core reproducing §5.2 · M2 extract mode on 3 samples with logged commands · M3 real silent install in scratch prefix · M4 sandbox canary proofs · M5 MIME registration + Dolphin drop + harvesting · M6 PKGBUILD + doctor + close report §9 gaps.
+M1 `inspect` + detection core reproducing §5.2 · M2 extract mode on 3 samples with logged commands · M3 real silent install in scratch prefix · M4 sandbox canary proofs · M5 MIME registration + Dolphin drop + harvesting · M6 PKGBUILD + doctor + close report §9 gaps · M7 bulletproof audit (exit matrix, path edges, JSON validity, concurrency, shellcheck, log semantics) · M8 usability: `setup` one-shot, friendly no-args card, plain-language summaries ("extracted N files", "launching…", "finished OK"), doctor's double-click row, `gui` drag-drop window (eframe).
 
 ## 9. Open decisions for approval
 

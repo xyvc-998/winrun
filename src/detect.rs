@@ -142,6 +142,31 @@ pub fn detect(bytes: &[u8]) -> Result<Report, Refuse> {
     })
 }
 
+/// The human report body (everything after the file-name line) — shared by
+/// `winrun inspect` and the GUI's details pane, so the two can never drift.
+pub fn describe(report: &Report, size: usize) -> String {
+    let mut s = format!("  size:   {size} bytes\n");
+    match report.machine {
+        Some(machine) => s.push_str(&format!(
+            "  type:   PE machine=0x{machine:x} sections={} clr={}\n",
+            report.sections,
+            if report.clr { "yes" } else { "no" }
+        )),
+        None => s.push_str(&format!("  type:   {}\n", report.kind)),
+    }
+    s.push_str(&format!("  engine: {}\n", report.engine.as_str()));
+    if let Some(why) = report.unsafe_import {
+        s.push_str(&format!("  danger: {why}\n"));
+    }
+    for m in &report.markers {
+        s.push_str(&format!(
+            "  marker  {:?} @0x{:x} -> {}\n",
+            m.needle, m.offset, m.section
+        ));
+    }
+    s
+}
+
 fn find_offsets(hay: &[u8], needle: &[u8], max: usize) -> Vec<usize> {
     let mut out = Vec::new();
     if hay.len() < needle.len() {

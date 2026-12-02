@@ -44,6 +44,11 @@ fn assert_extracted(fixture: &str, out: &Path) {
         output.status.code(),
         String::from_utf8_lossy(&output.stderr)
     );
+    let err = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        err.contains("extracted") && err.contains("file(s) to"),
+        "M8: extract must summarize — stderr: {err}"
+    );
     let count = std::fs::read_dir(out).map(|d| d.count()).unwrap_or(0);
     assert!(
         count > 0,

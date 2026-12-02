@@ -6,7 +6,7 @@ Identify, extract, or safely run Windows executables (`.exe`/`.msi`) on Linux �
 - **Run mode**: silent installer flags per engine inside a **fresh, content-addressed Wine prefix**, wrapped in a **bubblewrap sandbox by default** (read-only base, only prefix + program dir writable, session bus hidden, empty network namespace; PID/IPC shared because wineserver needs them).
 - **Refuse with a reason**: drivers/service installers and unparseable files are refused (exit codes are the contract — see `docs/MVP-SPEC.md` §5). There is no `--force`.
 
-Status: milestones M0–M6 implemented and gated (58 tests): detection, extract, run, sandbox, desktop integration, packaging (`make check` / PKGBUILD — the package builds and installs). M7 hardening audit is next. Not published to any remote.
+Status: milestones M0–M8 implemented and gated (76 tests): detection, extract, run, sandbox, desktop integration, packaging, hardening audit, usability pass (`setup`, friendly help, plain-language summaries, `gui` drag-drop window). Not published to any remote.
 
 ## Build & test
 
@@ -23,6 +23,10 @@ Tests need fixtures once: `sh tests/fetch_fixtures.sh` (5 pinned files: NSIS, In
 ## Use
 
 ```sh
+winrun                             # no args: friendly start-here card
+winrun setup                       # ONE-TIME: enable double-click + plain status
+winrun gui                         # drag-&-drop window (drop a file → Extract/Install)
+
 winrun inspect FILE          # detect engine/imports/markers; no side effects
 winrun extract FILE [-o DIR] # SAFE: extract without executing (default workflow)
 winrun run FILE [--prefix NAME] [--no-sandbox] [--yes]
@@ -31,7 +35,7 @@ winrun run FILE [--prefix NAME] [--no-sandbox] [--yes]
 winrun register [--print-binfmt]
                              # claim .exe/.msi double-click for winrun (opt-in);
                              # --print-binfmt prints the privileged command, never runs it
-winrun doctor                # dependency check (wine,7z, innoextract, msiextract, bwrap, xdg-mime)
+winrun doctor                # deps + double-click registration check (wine,7z, innoextract, msiextract, bwrap, xdg-mime)
 ```
 
 `winrun FILE` (no subcommand) is the binfmt layout and behaves like `run FILE`.

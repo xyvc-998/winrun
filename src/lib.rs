@@ -1,3 +1,4 @@
+pub mod check;
 pub mod desktop;
 pub mod detect;
 pub mod exec;
