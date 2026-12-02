@@ -1,0 +1,10 @@
+[package]
+name = "winrun"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+clap = { version = "4.6.10", features = ["derive"] }
+goblin = "0.10"
+sha2 = "0.11.3"
+thiserror = "2.0.21"
