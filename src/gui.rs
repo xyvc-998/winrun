@@ -1,10 +1,12 @@
-//! M8b: the drag-&-drop window (MVP-SPEC §8) — a thin frontend over the
-//! same core: detection runs in-process (fast, structured), while
-//! extract/run are spawned through the CLI binary so GUI behavior can never
-//! drift from the command line the tests already cover.
+//! M8b: the window frontend (MVP-SPEC §8) — detection runs in-process,
+//! extract/run are spawned through the CLI binary so behavior can never
+//! drift from the tested command line.
 //!
-//! eframe 0.38 API: the required `App` method is `ui(&mut egui::Ui)` — the
-//! provided Ui covers the window body; content is laid out directly in it.
+//! Platform reality (verified2026-12-02): winit0.30 — eframe's backend —
+//! delivers file drag-and-drop **only on X11**, never on Wayland (egui#1563,
+//! winit#1881). So the primary path is a native file picker (rfd/gtk3),
+//! drag-and-drop is a bonus that works on X11/XWayland (`gui --x11`), and
+//! the UI says so honestly instead of pretending.
 
 use std::io::{BufRead, BufReader};
 use std::path::PathBuf;
@@ -12,7 +14,7 @@ use std::process::{Command, ExitCode, Stdio};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread;
 
-use eframe::egui;
+use eframe::egui::{self, Color32, RichText, Vec2};
 use winrun::detect::{Engine, Report, describe, detect};
 
 enum Msg {
@@ -26,11 +28,24 @@ enum Job {
     Doctor,
 }
 
-pub fn run() -> ExitCode {
+#[derive(Clone, Copy, PartialEq)]
+enum Tone {
+    Good,
+    Warn,
+    Bad,
+    Info,
+}
+
+pub fn run(x11: bool) -> ExitCode {
+    if x11 {
+        // Edition2024: env mutation is unsafe. Unset before winit picks its
+        // backend → XWayland window → file drag-and-drop works.
+        unsafe { std::env::remove_var("WAYLAND_DISPLAY") };
+    }
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_inner_size([540.0, 460.0])
-            .with_min_inner_size([400.0, 320.0])
+            .with_inner_size([640.0, 540.0])
+            .with_min_inner_size([460.0, 400.0])
             .with_title("winrun"),
         ..Default::default()
     };
@@ -46,6 +61,7 @@ pub fn run() -> ExitCode {
 struct App {
     file: Option<PathBuf>,
     verdict: String,
+    tone: Tone,
     details: String,
     path_input: String,
     log: Vec<String>,
@@ -54,13 +70,36 @@ struct App {
 }
 
 impl App {
-    fn new(_cc: &eframe::CreationContext<'_>) -> Self {
+    fn new(cc: &eframe::CreationContext<'_>) -> Self {
+        // Typographic hierarchy: readable defaults instead of egui's small ones.
+        let theme = cc.egui_ctx.theme();
+        cc.egui_ctx.style_mut_of(theme, |style| {
+            for (text, size) in [
+                (egui::TextStyle::Heading, 22.0),
+                (egui::TextStyle::Body, 15.0),
+                (egui::TextStyle::Button, 15.0),
+                (egui::TextStyle::Monospace, 13.0),
+            ] {
+                if let Some(font) = style.text_styles.get_mut(&text) {
+                    font.size = size;
+                }
+            }
+        });
+        let wayland = std::env::var("WAYLAND_DISPLAY").is_ok();
+        let mut log = vec!["Choose a file below — or paste a path and press Enter.".to_string()];
+        if wayland {
+            log.push(
+                "Tip: dragging files from the file manager needs X11 — relaunch with: winrun gui --x11"
+                    .to_string(),
+            );
+        }
         Self {
             file: None,
             verdict: String::new(),
+            tone: Tone::Info,
             details: String::new(),
             path_input: String::new(),
-            log: vec!["Drop a .exe or .msi here — or paste a path below.".into()],
+            log,
             rx: None,
             confirm: false,
         }
@@ -68,26 +107,45 @@ impl App {
 
     fn set_file(&mut self, path: PathBuf) {
         self.confirm = false;
+        if path.as_os_str().is_empty() {
+            self.log.push(
+                "✗ drop arrived without a path (Wayland limitation) — use Choose file instead"
+                    .to_string(),
+            );
+            return;
+        }
         match std::fs::read(&path) {
             Ok(bytes) => match detect(&bytes) {
                 Ok(report) => {
                     self.verdict = verdict_line(&report);
+                    self.tone = verdict_tone(&report);
                     self.details = describe(&report, bytes.len());
-                    self.log
-                        .push(format!("{} — {}", path.display(), self.verdict));
+                    self.log.push(format!("✓ selected {}", path.display()));
                 }
                 Err(why) => {
                     self.verdict = format!("Cannot use this file: {why}");
+                    self.tone = Tone::Bad;
                     self.details.clear();
                     self.log.push(format!("✗ {} — {why}", path.display()));
                 }
             },
             Err(err) => {
                 self.verdict = format!("Cannot read {}: {err}", path.display());
+                self.tone = Tone::Bad;
                 self.details.clear();
+                self.log.push(format!("✗ cannot read {}", path.display()));
             }
         }
         self.file = Some(path);
+    }
+
+    fn open_path_input(&mut self) {
+        let p = self.path_input.trim().to_string();
+        if p.is_empty() {
+            self.log.push("✗ type or paste a file path first".into());
+            return;
+        }
+        self.set_file(PathBuf::from(p));
     }
 
     fn spawn_job(&mut self, job: Job) {
@@ -168,11 +226,9 @@ fn pump<R: std::io::Read + Send + 'static>(reader: R, tx: Sender<Msg>) {
     }
 }
 
-/// One plain-language line for the file card (the details pane keeps the
-/// full technical report).
 fn verdict_line(report: &Report) -> String {
     if let Some(why) = report.unsafe_import {
-        return format!("⚠ Refused: {why}");
+        return format!("Refused: {why}");
     }
     match report.engine {
         Engine::Msi => "Windows Installer package (.msi) — safe to extract or install".into(),
@@ -185,6 +241,29 @@ fn verdict_line(report: &Report) -> String {
             ".NET program — install it; extraction does not apply".into()
         }
         Engine::Unknown => "Windows program (no installer engine) — install only".into(),
+    }
+}
+
+fn verdict_tone(report: &Report) -> Tone {
+    if report.unsafe_import.is_some() {
+        return Tone::Bad;
+    }
+    match report.engine {
+        Engine::Msi | Engine::Nsis | Engine::Inno => Tone::Good,
+        Engine::InstallShield => Tone::Warn,
+        Engine::Unknown => Tone::Info,
+    }
+}
+
+const GOOD_GREEN: Color32 = Color32::from_rgb(46, 160, 67);
+
+fn tone_color(ui: &egui::Ui, tone: Tone) -> Color32 {
+    match tone {
+        // egui0.38 has no success_fg_color — a fixed, readable green.
+        Tone::Good => GOOD_GREEN,
+        Tone::Warn => ui.visuals().warn_fg_color,
+        Tone::Bad => ui.visuals().error_fg_color,
+        Tone::Info => ui.visuals().text_color(),
     }
 }
 
@@ -211,10 +290,10 @@ impl eframe::App for App {
             });
         }
         if self.rx.is_some() {
-            ctx.request_repaint(); // keep pumping while a job runs
+            ctx.request_repaint();
         }
 
-        // Drag & drop.
+        // Drag & drop (X11/XWayland only — see module docs).
         let mut dropped = Vec::new();
         ctx.input(|i| {
             for f in &i.raw.dropped_files {
@@ -225,85 +304,170 @@ impl eframe::App for App {
             self.set_file(p);
         }
 
+        let busy = self.rx.is_some();
+
         // Header.
         ui.horizontal(|ui| {
-            ui.heading("winrun");
+            ui.label(RichText::new("winrun").heading().strong());
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                let busy = self.rx.is_some();
-                if ui.add_enabled(!busy, egui::Button::new("doctor")).clicked() {
+                if ui
+                    .add_enabled(
+                        !busy,
+                        egui::Button::new("doctor").min_size(Vec2::new(90.0, 30.0)),
+                    )
+                    .clicked()
+                {
                     self.spawn_job(Job::Doctor);
                 }
             });
         });
-        ui.separator();
+        ui.add_space(6.0);
 
-        let busy = self.rx.is_some();
         if let Some(file) = self.file.clone() {
-            ui.strong(file.display().to_string());
-            ui.label(&self.verdict);
-            if !self.details.is_empty() {
-                egui::CollapsingHeader::new("details")
-                    .default_open(false)
+            // Selected-file card.
+            egui::Frame::new()
+                .fill(ui.visuals().faint_bg_color)
+                .corner_radius(8)
+                .stroke(egui::Stroke::new(1.0, ui.visuals().window_stroke.color))
+                .inner_margin(14.0)
+                .show(ui, |ui| {
+                    ui.label(
+                        RichText::new(
+                            file.file_name()
+                                .map(|n| n.to_string_lossy().into_owned())
+                                .unwrap_or_else(|| file.display().to_string()),
+                        )
+                        .strong()
+                        .size(17.0),
+                    );
+                    ui.add_space(4.0);
+                    ui.label(RichText::new(&self.verdict).color(tone_color(ui, self.tone)));
+                    if !self.details.is_empty() {
+                        ui.add_space(4.0);
+                        egui::CollapsingHeader::new("technical details")
+                            .default_open(false)
+                            .show(ui, |ui| {
+                                ui.monospace(&self.details);
+                            });
+                    }
+                });
+            ui.add_space(10.0);
+
+            // Actions.
+            ui.horizontal(|ui| {
+                let extract = ui.add(
+                    egui::Button::new(RichText::new("Extract — safe, never runs it").size(15.0))
+                        .min_size(Vec2::new(230.0, 44.0))
+                        .fill(ui.visuals().selection.bg_fill),
+                );
+                let install = ui.add(
+                    egui::Button::new(RichText::new("Install — sandboxed").size(15.0))
+                        .min_size(Vec2::new(190.0, 44.0)),
+                );
+                if !busy {
+                    if extract.clicked() {
+                        self.spawn_job(Job::Extract);
+                    }
+                    if install.clicked() {
+                        self.confirm = true;
+                    }
+                }
+            });
+
+            if self.confirm && !busy {
+                ui.add_space(6.0);
+                egui::Frame::new()
+                    .fill(ui.visuals().faint_bg_color)
+                    .corner_radius(6)
+                    .inner_margin(10.0)
                     .show(ui, |ui| {
-                        ui.monospace(&self.details);
+                        ui.horizontal(|ui| {
+                            ui.label("Run Windows code in a per-app sandbox?");
+                            if ui.button("Cancel").clicked() {
+                                self.confirm = false;
+                            }
+                            if ui
+                                .add(
+                                    egui::Button::new("Yes, install")
+                                        .fill(ui.visuals().selection.bg_fill),
+                                )
+                                .clicked()
+                            {
+                                self.spawn_job(Job::Run);
+                            }
+                        });
                     });
             }
-            ui.add_space(6.0);
-            ui.horizontal(|ui| {
-                if ui
-                    .add_enabled(!busy, egui::Button::new("Extract (safe — never runs it)"))
-                    .clicked()
-                {
-                    self.spawn_job(Job::Extract);
-                }
-                if ui
-                    .add_enabled(!busy, egui::Button::new("Install (sandboxed)"))
-                    .clicked()
-                {
-                    self.confirm = true;
-                }
-            });
-            if self.confirm && !busy {
-                ui.horizontal(|ui| {
-                    ui.label("Run Windows code in a per-app sandbox?");
-                    if ui.button("Cancel").clicked() {
-                        self.confirm = false;
-                    }
-                    if ui.button("Yes, install").clicked() {
-                        self.spawn_job(Job::Run);
-                    }
-                });
-            }
         } else {
-            ui.add_space(24.0);
-            ui.vertical_centered(|ui| {
-                ui.heading("Drop a .exe or .msi here");
-                ui.add_space(8.0);
-                ui.horizontal(|ui| {
-                    ui.label("…or path:");
-                    ui.add(
-                        egui::TextEdit::singleline(&mut self.path_input)
-                            .hint_text("/path/to/program.exe")
-                            .desired_width(280.0),
-                    );
-                    if ui.button("Open").clicked() {
-                        let p = self.path_input.trim().to_string();
-                        if !p.is_empty() {
-                            self.set_file(PathBuf::from(p));
+            // Start card: the picker is the primary action.
+            egui::Frame::new()
+                .fill(ui.visuals().faint_bg_color)
+                .corner_radius(10)
+                .stroke(egui::Stroke::new(1.0, ui.visuals().window_stroke.color))
+                .inner_margin(24.0)
+                .show(ui, |ui| {
+                    ui.vertical_centered(|ui| {
+                        ui.label(
+                            RichText::new("Start with a Windows file")
+                                .size(19.0)
+                                .strong(),
+                        );
+                        ui.add_space(14.0);
+                        let choose = ui.add(
+                            egui::Button::new(RichText::new("Choose file…").size(16.0))
+                                .min_size(Vec2::new(280.0, 50.0))
+                                .fill(ui.visuals().selection.bg_fill),
+                        );
+                        if choose.clicked()
+                            && let Some(p) = rfd::FileDialog::new()
+                                .set_title("Choose a Windows program")
+                                .add_filter(
+                                    "Windows programs",
+                                    &["exe", "msi", "bat", "cmd", "vbs", "reg", "lnk"],
+                                )
+                                .add_filter("All files", &["*"])
+                                .pick_file()
+                        {
+                            self.set_file(p);
                         }
-                    }
+                        ui.add_space(12.0);
+                        ui.horizontal(|ui| {
+                            ui.label("…or paste a path:");
+                            let resp = ui.add(
+                                egui::TextEdit::singleline(&mut self.path_input)
+                                    .hint_text("/path/to/program.exe")
+                                    .desired_width(300.0),
+                            );
+                            let enter =
+                                resp.has_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+                            if ui.button("Open").clicked() || enter {
+                                self.open_path_input();
+                            }
+                        });
+                    });
                 });
-            });
         }
 
+        // Activity log.
+        ui.add_space(8.0);
         ui.separator();
-        let log_height = (ui.available_height() * 0.45).clamp(90.0, 260.0);
+        ui.label(RichText::new("Activity").strong().small());
+        let log_height = (ui.available_height() * 0.4).clamp(80.0, 240.0);
         egui::ScrollArea::vertical()
             .stick_to_bottom(true)
             .max_height(log_height)
             .show(ui, |ui| {
                 for line in &self.log {
-                    ui.monospace(line);
+                    let color = if line.starts_with('✗') {
+                        ui.visuals().error_fg_color
+                    } else if line.starts_with('✓') {
+                        GOOD_GREEN
+                    } else if line.starts_with('>') {
+                        ui.visuals().strong_text_color()
+                    } else {
+                        ui.visuals().weak_text_color()
+                    };
+                    ui.label(RichText::new(line).monospace().color(color));
                 }
             });
     }

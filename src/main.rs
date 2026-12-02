@@ -65,8 +65,12 @@ enum Cmd {
     },
     /// One-time setup: register double-click handling, plain-language status
     Setup,
-    /// Drag-&-drop window over the same core
-    Gui,
+    /// Window with native file picker + drag-and-drop
+    Gui {
+        /// run under XWayland — enables file drag-and-drop (winit has no Wayland DnD)
+        #[arg(long)]
+        x11: bool,
+    },
     /// Check host dependencies
     Doctor,
     /// Claim .exe/.msi file types for winrun (opt-in)
@@ -116,7 +120,7 @@ fn main() -> ExitCode {
             yes,
         } => run_cmd(&file, prefix.as_deref(), no_sandbox, yes, cli.json),
         Cmd::Setup => setup_cmd(),
-        Cmd::Gui => gui::run(),
+        Cmd::Gui { x11 } => gui::run(x11),
         Cmd::Doctor => doctor(),
         Cmd::Register { print_binfmt } => register_cmd(print_binfmt),
     }

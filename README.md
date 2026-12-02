@@ -25,7 +25,7 @@ Tests need fixtures once: `sh tests/fetch_fixtures.sh` (5 pinned files: NSIS, In
 ```sh
 winrun                             # no args: friendly start-here card
 winrun setup                       # ONE-TIME: enable double-click + plain status
-winrun gui                         # drag-&-drop window (drop a file → Extract/Install)
+winrun gui [--x11]                 # window: native file picker + drag-drop (--x11 = drops work via XWayland)
 
 winrun inspect FILE          # detect engine/imports/markers; no side effects
 winrun extract FILE [-o DIR] # SAFE: extract without executing (default workflow)

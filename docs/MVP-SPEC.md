@@ -28,7 +28,7 @@ winrun register [--print-binfmt]     claim .exe/.msi MIME types via xdg-mime;
                                      --print-binfmt prints the root line, never installs it
 winrun doctor                        check deps: wine, innoextract, 7z, msiextract, bwrap
 winrun setup                         one-time: register double-click handling + plain-language status
-winrun gui                           drag-&-drop window over the same core
+winrun gui [--x11]                  window: native file picker + drag-&-drop (--x11: XWayland, where drops work — winit has no Wayland DnD)
 ```
 Global: `-v` (log to stderr), `--json` (machine-readable output on inspect/route).
 Exit codes are the contract; stdout is the human report.
