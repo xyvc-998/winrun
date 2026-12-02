@@ -4,7 +4,7 @@
 # Maintainer: (owner)
 pkgname=winrun
 pkgver=0.1.0 # keep in sync with Cargo.toml
-pkgrel=3 # bumped for the M8 rebuild (setup, gui, friendly help)
+pkgrel=4 # bumped for the M8b GUI rework (picker, --x11, redesigned UI)
 pkgdesc="Identify, extract, or safely run Windows executables on Linux"
 arch=("x86_64")
 url="" # not published to any remote yet
