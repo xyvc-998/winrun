@@ -25,6 +25,6 @@ install: build
 	@echo "installed $(DESTDIR)$(PREFIX)/bin/winrun — now run: winrun register"
 
 dist:
-	tar --exclude=./.git --exclude=./target --exclude=./tests/fixtures --exclude='./*.tar.gz' --transform 's,^\.,winrun-$(VERSION),' -czf "$(CARGO_TARGET_DIR)/winrun-$(VERSION).tar.gz" .
+	tar --exclude=./.git --exclude=./target --exclude=./tests/fixtures --exclude='./*.tar.gz' --exclude='*.pkg.tar.zst' --transform 's,^\.,winrun-$(VERSION),' -czf "$(CARGO_TARGET_DIR)/winrun-$(VERSION).tar.gz" .
 	mv "$(CARGO_TARGET_DIR)/winrun-$(VERSION).tar.gz" "winrun-$(VERSION).tar.gz"
 	@sha256sum "winrun-$(VERSION).tar.gz"

@@ -1,18 +1,18 @@
-# Local package for winrun — build the tarball first: `make dist`, then copy
-# winrun-<ver>.tar.gz next to this PKGBUILD.
+# AUR package for winrun — source is the tagged GitHub archive.
+# shellcheck shell=bash
 # shellcheck disable=SC2034,SC2154 # makepkg sources this file; these vars are set by makepkg
-# Maintainer: (owner)
+# Maintainer: xyvc <xyvc-998@users.noreply.github.com>
 pkgname=winrun
 pkgver=0.1.0 # keep in sync with Cargo.toml
-pkgrel=4 # bumped for the M8b GUI rework (picker, --x11, redesigned UI)
+pkgrel=5 # dual license + published source
 pkgdesc="Identify, extract, or safely run Windows executables on Linux"
 arch=("x86_64")
-url="" # not published to any remote yet
-license=("custom") # license choice is still the owner's (README "Known gaps")
+url="https://github.com/xyvc-998/winrun"
+license=("MIT" "Apache-2.0")
 depends=("wine" "bubblewrap" "7zip" "innoextract" "msitools" "xdg-utils")
 makedepends=("cargo")
-source=("$pkgname-$pkgver.tar.gz")
-sha256sums=("SKIP") # local-only build; pin a real hash before any publish
+source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
+sha256sums=("SKIP") # pin after the first tagged release
 
 build() {
     cd "$pkgname-$pkgver" || exit
