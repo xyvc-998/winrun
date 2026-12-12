@@ -1,21 +1,23 @@
-# AUR package for winrun — source is the tagged GitHub archive.
+# AUR package for winrun-installer — source is the GitHub release asset.
+# Renamed from "winrun": that AUR name belongs to a different project (C++ PE loader).
 # shellcheck shell=bash
 # shellcheck disable=SC2034,SC2154 # makepkg sources this file; these vars are set by makepkg
 # Maintainer: xyvc <xyvc-998@users.noreply.github.com>
-pkgname=winrun
+pkgname=winrun-installer
 pkgver=0.1.0 # keep in sync with Cargo.toml
 pkgrel=5 # dual license + published source
 pkgdesc="Identify, extract, or safely run Windows executables on Linux"
 arch=("x86_64")
 url="https://github.com/xyvc-998/winrun"
 license=("MIT" "Apache-2.0")
+conflicts=("winrun") # different project, same binary name — cannot coexist
 depends=("wine" "bubblewrap" "7zip" "innoextract" "msitools" "xdg-utils")
 makedepends=("cargo")
-source=("$pkgname-$pkgver.tar.gz::$url/releases/download/v$pkgver/$pkgname-$pkgver.tar.gz")
+source=("winrun-$pkgver.tar.gz::$url/releases/download/v$pkgver/winrun-$pkgver.tar.gz")
 sha256sums=("5675b5f40158e8d680a8553f6e81a3dc6512086d7be10eaa3c67de473be68895") # winrun-0.1.0.tar.gz (make dist)
 
 build() {
-    cd "$pkgname-$pkgver" || exit
+    cd "winrun-$pkgver" || exit
     # exFAT source trees have no exec bits — cargo build scripts and
     # proc-macros must be executable, so target lives on the root disk.
     local target_dir
@@ -28,6 +30,6 @@ build() {
 }
 
 package() {
-    cd "$pkgname-$pkgver" || exit
+    cd "winrun-$pkgver" || exit
     install -Dm755 winrun-bin "$pkgdir/usr/bin/winrun"
 }
