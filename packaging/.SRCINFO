@@ -1,7 +1,7 @@
 pkgbase = winrun-installer
 	pkgdesc = Identify, extract, or safely run Windows executables on Linux
 	pkgver = 0.1.0
-	pkgrel = 5
+	pkgrel = 1
 	url = https://github.com/xyvc-998/winrun
 	arch = x86_64
 	license = MIT
@@ -9,6 +9,7 @@ pkgbase = winrun-installer
 	makedepends = cargo
 	depends = wine
 	depends = bubblewrap
+	depends = gtk3
 	depends = 7zip
 	depends = innoextract
 	depends = msitools
