@@ -14,7 +14,7 @@ conflicts=("winrun") # different project, same binary name — cannot coexist
 depends=("wine" "bubblewrap" "gtk3" "7zip" "innoextract" "msitools" "xdg-utils")
 makedepends=("cargo")
 source=("winrun-$pkgver.tar.gz::$url/releases/download/v$pkgver/winrun-$pkgver.tar.gz")
-sha256sums=("9f623dc7cf5dc0008a3e9022ea981f7798a0e27facf026238d0a7a23f392b91b") # winrun-0.1.1.tar.gz (make dist)
+sha256sums=("af59bf219b32f94a0ac88d9ce15e10f104f65db7cec0dea8ec82ba8e75374a49") # winrun-0.1.1.tar.gz (make dist)
 
 prepare() {
     cd "winrun-$pkgver" || exit
