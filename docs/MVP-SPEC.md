@@ -43,7 +43,7 @@ No arguments at all → a friendly start-here card (first-time guidance with exa
 2. Magic bytes: OLE `D0 CF 11 E0 A1 B1 1A E1` → **MSI** (checked before any PE parsing).
 3. `MZ` → `goblin::pe::PE::parse`; parse error → refuse `not-a-windows-executable` (error text included).
 4. Engine scan over **whole file bytes** (sections + overlay): exact markers, priority order:
-   `"Nullsoft Install System"`/`"Nullsoft"` → NSIS; `"Inno Setup"` → Inno; `"InstallShield"` → InstallShield (v1: detection only, run/extract paths marked UNVERIFIED §9.3).
+   `"Nullsoft Install System"`/`"Nullsoft"` → NSIS; `"Inno Setup"` → Inno; `"InstallShield"` → InstallShield (verified 2026-12-12 on Oracle JRE 6u45: 7z extract, silent wine run).
    Naive substring false-hits observed (`grep -i wix` matched NSIS/Inno files) → exact, case-sensitive, prioritized matching only.
 5. Attributes: CLR data-dir index 14 ≠ 0 → `.NET` flag; machine (i386/amd64) recorded.
 6. No engine marker → engine = `unknown` (portable app candidate).
@@ -55,7 +55,7 @@ No arguments at all → a friendly start-here card (first-time guidance with exa
 | MSI | `msiextract -C DIR` | `wine msiexec /i F /qn /norestart` |
 | NSIS | `7z x F -oDIR` | `wine F /S` |
 | Inno | `innoextract -d DIR F` | `wine F /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-` |
-| InstallShield | `7z x F` (data1.cab adjacent honored) — UNVERIFIED | `wine F /s /v"/qn"` — UNVERIFIED |
+| InstallShield | `7z x F` — VERIFIED 2026-12-12 (JRE 6u45, LZX cab → core.zip) | `wine F /s /v"/qn"` — VERIFIED 2026-12-12 (JRE 6u45 installs into prefix) |
 | `.NET` (CLR) | refuse `extract-not-applicable` → hint `winrun run` | `wine F` (wine-mono path, report §4) |
 | unknown engine | refuse `nothing-to-extract` → offer `winrun run` | `wine F` |
 | flagged driver/service heuristics* | refuse `unsafe-to-run` | refuse `unsafe-to-run` |
@@ -110,4 +110,4 @@ All four approved by the owner on 2026-12-02 ("yes all approved"). Root installs
 
 - **Inno Setup ≥ 6.1: RESOLVED through 7.1.0.** Distro `innoextract 1.9` (2020) only reads ≤ 6.0.5, so this milestone built `dscharrer/innoextract` PR #219 (through 7.1.0, reports `innoextract 1.10-dev + 34f6574`) with `boost 1.92` into `~/.local/bin` — PATH position 2, wins over `/usr/bin`. Positive test: `inno70_fixture_extracts_with_built_innoextract` (asserts the binary advertises `7.1.0` *before* extracting the official 7.1.0 fixture, so a wrong binary cannot silently pass). Upgrade path: when the distro ships innoextract ≥ 1.11, delete `~/.local/bin/innoextract` and the package takes over.
 - **Inno Setup 7.1.1 (released 2026-10-28): tracked gap.** Every available source caps at 7.1.0 — verified 2026-12-02: dscharrer master (≤ 6.4), PR #219 (≤ 7.1.0), PR #221 (unrelated slice fix), crazy-max v1.13 (≤ 7.1.0). winrun behavior: `extract` fails gracefully (exit 20, innoextract's own "Unexpected setup data version: 7.1.1" diagnosis, no panic — test `inno711_fails_gracefully_until_upstream_supports_it`); `winrun run` handles 7.1.1 today via wine's silent flags. Flip the test when upstream catches up.
-- **InstallShield:** detection only (§9); extract/run paths unverified.
+- **InstallShield: RESOLVED (2026-12-12).** Verified on Oracle JRE 6u45 (`jre-6u45-windows-i586.exe`, sha256 `48c28937…`): `inspect` detects the marker, `extract` yields 4 files / 35 MB via 7z (LZX cab, incl. `core.zip`), `run` installs JRE 6 under `Program Files (x86)/Java/jre6` (silent `/s /v/qn`, 8.2 s) inside the default sandbox. New pinned fixture + extract/run regression tests cover the path.

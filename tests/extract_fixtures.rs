@@ -130,3 +130,19 @@ fn msi_fixture_extracts_with_msiextract() {
     );
     assert_extracted("gh.msi", &outdir("msi"));
 }
+
+/// InstallShield extraction (verified 2026-12-12 on Oracle JRE 6u45):
+/// 7z reads the InstallShield SFX's LZX cab and yields `core.zip` plus
+/// `patchjre.exe`, `regutils.dll`, `zipper.exe`. Fixture is pinned by
+/// `tests/fetch_fixtures.sh`.
+#[test]
+fn installshield_fixture_extracts_with_7z() {
+    assert!(have("7z"), "7z missing — install: pacman -S 7zip");
+    let out = outdir("installshield");
+    assert_extracted("installshield.exe", &out);
+    assert!(
+        out.join("core.zip").exists(),
+        "InstallShield payload core.zip missing in {}",
+        out.display()
+    );
+}

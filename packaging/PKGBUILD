@@ -5,7 +5,7 @@
 # Maintainer: xyvc <xyvc-998@users.noreply.github.com>
 pkgname=winrun-installer
 pkgver=0.1.1 # keep in sync with Cargo.toml
-pkgrel=1 # initial AUR release (GitHub v0.1.0)
+pkgrel=2 # InstallShield extract/run verified; regression tests + docs
 pkgdesc="Identify, extract, or safely run Windows executables on Linux"
 arch=("x86_64")
 url="https://github.com/xyvc-998/winrun"
@@ -14,7 +14,7 @@ conflicts=("winrun") # different project, same binary name — cannot coexist
 depends=("wine" "bubblewrap" "gtk3" "7zip" "innoextract" "msitools" "xdg-utils")
 makedepends=("cargo")
 source=("winrun-$pkgver.tar.gz::$url/releases/download/v$pkgver/winrun-$pkgver.tar.gz")
-sha256sums=("af59bf219b32f94a0ac88d9ce15e10f104f65db7cec0dea8ec82ba8e75374a49") # winrun-0.1.1.tar.gz (make dist)
+sha256sums=("3cba25e36ded88ae4841e3c8705824c7d13e235c7419213f43939f4beb014ed8") # winrun-0.1.1.tar.gz (make dist)
 
 prepare() {
     cd "winrun-$pkgver" || exit

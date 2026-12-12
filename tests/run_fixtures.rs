@@ -107,3 +107,42 @@ fn run_requires_yes_when_noninteractive() {
         "refusal must tell the caller to pass --yes"
     );
 }
+
+/// InstallShield silent run (verified 2026-12-12 on Oracle JRE 6u45):
+/// `wine <exe> /s /v/qn` installs JRE 6 into the per-app prefix under
+/// `Program Files (x86)/Java/jre6`, inside the default sandbox. The child
+/// gets its own XDG_DATA_HOME (no process-global mutation → no race with
+/// the m3 test, which mutates the shared env for its own child).
+#[test]
+fn installshield_fixture_silent_install_into_prefix() {
+    assert!(have("wine"), "wine missing — install: pacman -S wine");
+    let guard = common::Scratch::new("m9-is");
+    let home = guard.path().to_path_buf();
+    let out = Command::new(WINRUN)
+        .args([
+            "run",
+            &format!("{FIXTURES}/installshield.exe"),
+            "--prefix",
+            "m9-is",
+            "--yes",
+        ])
+        .env("XDG_DATA_HOME", &home)
+        .output()
+        .expect("winrun binary must run");
+    assert!(
+        out.status.success(),
+        "exit {:?}\nstderr: {}",
+        out.status.code(),
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        stderr.contains("sandbox: restricted"),
+        "M4: default run must be sandboxed — stderr: {stderr}"
+    );
+    let prefix = home.join("winrun/prefixes/m9-is");
+    assert!(
+        find_file(&prefix.join("drive_c"), "java.exe"),
+        "java.exe not found under drive_c — InstallShield silent install did not land"
+    );
+}

@@ -88,7 +88,7 @@ Nothing was pushed anywhere at conclusion time (no remote existed then). Nothing
 
 ## 7. Open items (tracked, none blocking)
 
-1. **InstallShield**: detection only (marker string); extract/run unverified — needs a real IS sample.
+1. **InstallShield: RESOLVED (2026-12-12)** — verified on Oracle JRE 6u45 (`sha256 48c28937…`): inspect detects, extract yields 4 files / 35 MB (7z, `core.zip`), run installs JRE 6 into the prefix in 8.2 s. Regression tests added.
 2. **Inno Setup 7.1.1**: no innoextract supports it yet (checked dscharrer master/PR219/PR221 + crazy-max v1.13 on 2026-12-02); `extract` fails gracefully (exit 20), `run` works; flip the test upstream when caught up.
 3. **License**: resolved — dual `MIT OR Apache-2.0` (`LICENSE-MIT`, `LICENSE-APACHE`).
 4. **Publish**: resolved — <https://github.com/xyvc-998/winrun>, release `v0.1.0`; AUR package `winrun-installer` prepared (the AUR name `winrun` belongs to an unrelated C++ PE loader).

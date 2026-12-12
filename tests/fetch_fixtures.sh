@@ -23,13 +23,14 @@ fetch "https://github.com/jrsoftware/issrc/releases/download/is-7_1_1/innosetup-
 fetch "https://github.com/cli/cli/releases/download/v2.74.2/gh_2.74.2_windows_amd64.msi" gh.msi
 fetch "https://github.com/jrsoftware/issrc/releases/download/is-6_0_5/innosetup-6.0.5.exe" inno6.exe
 fetch "https://github.com/jrsoftware/issrc/releases/download/is-7_1_0/innosetup-7.1.0-x64.exe" inno70.exe
+fetch "https://sourceforge.net/projects/acts/files/jre-6u45-windows-i586.exe/download" installshield.exe
 
 if [ -f SHA256SUMS ]; then
     sha256sum -c SHA256SUMS
-    for f in nsis.exe inno.exe gh.msi inno6.exe inno70.exe; do
+    for f in nsis.exe inno.exe gh.msi inno6.exe inno70.exe installshield.exe; do
         grep -q " $f\$" SHA256SUMS || sha256sum "$f" >> SHA256SUMS
     done
 else
-    sha256sum nsis.exe inno.exe gh.msi inno6.exe inno70.exe > SHA256SUMS
+    sha256sum nsis.exe inno.exe gh.msi inno6.exe inno70.exe installshield.exe > SHA256SUMS
 fi
 cat SHA256SUMS

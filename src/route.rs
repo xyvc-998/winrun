@@ -99,11 +99,13 @@ pub fn extract_plan(report: &Report, file: &Path, out: Option<&Path>) -> Extract
             args: vec!["-d".into(), dir_arg, file_arg],
             note: None,
         },
+        // Verified 2026-12-12 on Oracle JRE 6u45 (InstallShield SFX, LZX cab):
+        // 7z yields core.zip + patchjre.exe + regutils.dll + zipper.exe.
         Engine::InstallShield => ExtractPlan::Go {
             tool: Tool::SevenZip,
             dir,
             args: vec!["x".into(), format!("-o{dir_arg}"), "-y".into(), file_arg],
-            note: Some("InstallShield extraction path is UNVERIFIED (MVP-SPEC §9)".into()),
+            note: None,
         },
         Engine::Unknown if report.clr => ExtractPlan::Stop(Refusal {
             code: 11,
@@ -158,10 +160,9 @@ pub fn run_plan(report: &Report, file: &Path, prefix: PathBuf) -> RunPlan {
             ],
             None,
         ),
-        Engine::InstallShield => (
-            vec![f, "/s".into(), "/v/qn".into()],
-            Some("InstallShield run path is UNVERIFIED (MVP-SPEC §9)".into()),
-        ),
+        // Verified 2026-12-12 on Oracle JRE 6u45: silent install lands in the
+        // prefix under `Program Files (x86)/Java/jre6`.
+        Engine::InstallShield => (vec![f, "/s".into(), "/v/qn".into()], None),
         // Portable app or .NET binary: no silent flags known — interactive.
         Engine::Unknown => (vec![f], None),
     };
@@ -234,15 +235,16 @@ mod tests {
     }
 
     #[test]
-    fn installshield_extracts_with_unverified_note() {
-        let (_, _, note) = expect_extract(extract_plan(
+    fn installshield_extracts_with_7z() {
+        let (tool, _, note) = expect_extract(extract_plan(
             &report(Engine::InstallShield, false),
             Path::new("/x/legacy.exe"),
             Some(Path::new("/tmp/out")),
         ));
-        assert!(
-            note.is_some_and(|n| n.contains("UNVERIFIED")),
-            "InstallShield must carry the §9 unverified note"
+        assert_eq!(tool, Tool::SevenZip);
+        assert_eq!(
+            note, None,
+            "InstallShield extraction is verified (JRE 6u45)"
         );
     }
 
@@ -335,16 +337,19 @@ mod tests {
     }
 
     #[test]
-    fn installshield_run_carries_unverified_note() {
+    fn installshield_run_uses_silent_flags() {
         match run_plan(
             &report(Engine::InstallShield, false),
             Path::new("/x/legacy.exe"),
             PathBuf::from("/p"),
         ) {
-            RunPlan::Go { note, .. } => assert!(
-                note.is_some_and(|n| n.contains("UNVERIFIED")),
-                "InstallShield run must be flagged unverified"
-            ),
+            RunPlan::Go {
+                wine_args, note, ..
+            } => {
+                assert_eq!(note, None, "InstallShield run is verified (JRE 6u45)");
+                assert!(wine_args.iter().any(|a| a == "/s"));
+                assert!(wine_args.iter().any(|a| a == "/v/qn"));
+            }
             other => panic!("expected Go, got {other:?}"),
         }
     }
