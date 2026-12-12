@@ -72,7 +72,7 @@ Not hypothetical — each was observed failing and fixed:
 | FRAPS | — | **already removed entirely** |
 | winetricks script / samples / scratch | `/tmp` | gone on reboot (already wiped once — remember `/tmp` is ephemeral) |
 
-Nothing was pushed anywhere (no remote exists). Nothing outside the winrun paths, `~/.local/share/winrun`, and the listed packages was touched. The Windows/NTFS side of the machine was never touched (winrun refuses non-regular files by design).
+Nothing was pushed anywhere at conclusion time (no remote existed then). Nothing outside the winrun paths, `~/.local/share/winrun`, and the listed packages was touched. The Windows/NTFS side of the machine was never touched (winrun refuses non-regular files by design).
 
 ## 6. File inventory
 
@@ -90,8 +90,8 @@ Nothing was pushed anywhere (no remote exists). Nothing outside the winrun paths
 
 1. **InstallShield**: detection only (marker string); extract/run unverified — needs a real IS sample.
 2. **Inno Setup 7.1.1**: no innoextract supports it yet (checked dscharrer master/PR219/PR221 + crazy-max v1.13 on 2026-12-02); `extract` fails gracefully (exit 20), `run` works; flip the test upstream when caught up.
-3. **License**: undecided (owner).
-4. **Push**: no remote configured — say where and it goes.
+3. **License**: resolved — dual `MIT OR Apache-2.0` (`LICENSE-MIT`, `LICENSE-APACHE`).
+4. **Publish**: resolved — <https://github.com/xyvc-998/winrun>, release `v0.1.0`; AUR package `winrun-installer` prepared (the AUR name `winrun` belongs to an unrelated C++ PE loader).
 5. GUI polish nits: Wayland tip may show in `--x11` mode (condition to re-verify); harvest should also refresh `kbuildsycoca` (register does; harvested entries can lag the menu until the next refresh).
 6. Optional: retry `corefonts` (dead MS URL at the time), MangoHud/OBS setup if wanted.
 
