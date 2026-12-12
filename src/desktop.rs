@@ -98,7 +98,21 @@ pub fn register(
         lines.push(format!("winrun: claimed {mime} → winrun.desktop"));
     }
 
-    // Cache refresh is best-effort (desktop-file-utils is an optdepend).
+    // Cache refresh is best-effort (desktop-file-utils / KDE are optdepends).
+    if let Some(tool) = refresh_caches(&apps) {
+        lines.push(format!("winrun: refreshed KDE handler cache ({tool})"));
+    }
+
+    lines.push("winrun: double-clicking .exe/.msi now runs `winrun run --yes` (sandboxed)".into());
+    Ok(lines)
+}
+
+/// Best-effort desktop cache refresh after writing `.desktop` files.
+/// Returns the KDE tool used, when one ran. KDE's KIO keeps its own cache —
+/// without a refresh, Dolphin won't see the new entries (observed
+/// 2026-12-02). Skipped when `XDG_DATA_HOME` is set: tests (and unusual
+/// sessions) must not rebuild the user's real cache from a scratch dir.
+pub(crate) fn refresh_caches(apps: &Path) -> Option<String> {
     let have_db = Command::new("sh")
         .args(["-c", "command -v update-desktop-database"])
         .stdin(Stdio::null())
@@ -109,16 +123,12 @@ pub fn register(
         .unwrap_or(false);
     if have_db {
         let _ = Command::new("update-desktop-database")
-            .arg(&apps)
+            .arg(apps)
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .status();
     }
 
-    // KDE's KIO keeps its own .desktop cache — without a refresh, Dolphin
-    // won't see the new handler (observed 2026-12-02). Only for default-XDG
-    // sessions: tests override XDG_DATA_HOME and must not rebuild the
-    // user's real cache from a scratch dir.
     if std::env::var_os("XDG_DATA_HOME").is_none() {
         for tool in ["kbuildsycoca6", "kbuildsycoca5"] {
             match Command::new(tool)
@@ -127,18 +137,13 @@ pub fn register(
                 .stderr(Stdio::null())
                 .status()
             {
-                Ok(_) => {
-                    lines.push(format!("winrun: refreshed KDE handler cache ({tool})"));
-                    break;
-                }
+                Ok(_) => return Some(tool.to_string()),
                 Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
                 Err(_) => break,
             }
         }
     }
-
-    lines.push("winrun: double-clicking .exe/.msi now runs `winrun run --yes` (sandboxed)".into());
-    Ok(lines)
+    None
 }
 
 #[cfg(test)]

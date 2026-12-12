@@ -4,9 +4,8 @@
 //! program through wine in its own prefix.
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
-use crate::desktop::exec_quote;
+use crate::desktop::{exec_quote, refresh_caches};
 use crate::lnk;
 use crate::prefix;
 
@@ -119,15 +118,9 @@ pub fn into(data: &Path, prefix: &Path, key: &str) -> (usize, usize) {
     }
 
     if written > 0 {
-        let _ = Command::new("sh")
-            .args([
-                "-c",
-                &format!(
-                    "command -v update-desktop-database >/dev/null && update-desktop-database '{}'",
-                    apps.display()
-                ),
-            ])
-            .status();
+        // Same best-effort cache refresh as `register`: without it, KDE
+        // menus lag behind harvested entries until the next global refresh.
+        let _ = refresh_caches(&apps);
     }
     (written, skipped)
 }

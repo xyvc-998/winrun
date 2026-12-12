@@ -49,7 +49,11 @@ pub fn run(x11: bool) -> ExitCode {
             .with_title("winrun"),
         ..Default::default()
     };
-    match eframe::run_native("winrun", options, Box::new(|cc| Ok(Box::new(App::new(cc))))) {
+    match eframe::run_native(
+        "winrun",
+        options,
+        Box::new(move |cc| Ok(Box::new(App::new(cc, x11)))),
+    ) {
         Ok(()) => ExitCode::SUCCESS,
         Err(err) => {
             eprintln!("winrun: cannot open the window: {err}");
@@ -70,7 +74,7 @@ struct App {
 }
 
 impl App {
-    fn new(cc: &eframe::CreationContext<'_>) -> Self {
+    fn new(cc: &eframe::CreationContext<'_>, x11: bool) -> Self {
         // Typographic hierarchy: readable defaults instead of egui's small ones.
         let theme = cc.egui_ctx.theme();
         cc.egui_ctx.style_mut_of(theme, |style| {
@@ -87,11 +91,8 @@ impl App {
         });
         let wayland = std::env::var("WAYLAND_DISPLAY").is_ok();
         let mut log = vec!["Choose a file below — or paste a path and press Enter.".to_string()];
-        if wayland {
-            log.push(
-                "Tip: dragging files from the file manager needs X11 — relaunch with: winrun gui --x11"
-                    .to_string(),
-            );
+        if let Some(tip) = wayland_tip(wayland, x11) {
+            log.push(tip.to_string());
         }
         Self {
             file: None,
@@ -470,5 +471,25 @@ impl eframe::App for App {
                     ui.label(RichText::new(line).monospace().color(color));
                 }
             });
+    }
+}
+
+/// The drag-and-drop tip applies to a real Wayland session only; in `--x11`
+/// mode the window runs through XWayland, where drops do work.
+fn wayland_tip(wayland: bool, x11: bool) -> Option<&'static str> {
+    (wayland && !x11).then_some(
+        "Tip: dragging files from the file manager needs X11 — relaunch with: winrun gui --x11",
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::wayland_tip;
+
+    #[test]
+    fn wayland_tip_hidden_in_x11_mode() {
+        assert_eq!(wayland_tip(true, true), None);
+        assert!(wayland_tip(true, false).is_some());
+        assert_eq!(wayland_tip(false, false), None);
     }
 }
