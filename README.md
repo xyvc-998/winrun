@@ -6,7 +6,7 @@ Identify, extract, or safely run Windows executables (`.exe`/`.msi`) on Linux �
 - **Run mode**: silent installer flags per engine inside a **fresh, content-addressed Wine prefix**, wrapped in a **bubblewrap sandbox by default** (read-only base, only prefix + program dir writable, session bus hidden, empty network namespace; PID/IPC shared because wineserver needs them).
 - **Refuse with a reason**: drivers/service installers and unparseable files are refused (exit codes are the contract — see `docs/MVP-SPEC.md` §5). There is no `--force`.
 
-Status: milestones M0–M8 implemented and gated (76 tests): detection, extract, run, sandbox, desktop integration, packaging, hardening audit, usability pass (`setup`, friendly help, plain-language summaries, `gui` drag-drop window). Published: [github.com/xyvc-998/winrun](https://github.com/xyvc-998/winrun), release `v0.1.0`; AUR package `winrun-installer`.
+Status: milestones M0–M8 implemented and gated (73 tests): detection, extract, run, sandbox, desktop integration, packaging, hardening audit, usability pass (`setup`, friendly help, plain-language summaries, `gui` drag-drop window). Published: [github.com/xyvc-998/winrun](https://github.com/xyvc-998/winrun), release `v0.1.0`; AUR package `winrun-installer`.
 
 ## Build & test
 

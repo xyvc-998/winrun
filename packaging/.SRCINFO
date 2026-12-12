@@ -1,6 +1,6 @@
 pkgbase = winrun-installer
 	pkgdesc = Identify, extract, or safely run Windows executables on Linux
-	pkgver = 0.1.0
+	pkgver = 0.1.1
 	pkgrel = 1
 	url = https://github.com/xyvc-998/winrun
 	arch = x86_64
@@ -15,7 +15,7 @@ pkgbase = winrun-installer
 	depends = msitools
 	depends = xdg-utils
 	conflicts = winrun
-	source = winrun-0.1.0.tar.gz::https://github.com/xyvc-998/winrun/releases/download/v0.1.0/winrun-0.1.0.tar.gz
-	sha256sums = 5675b5f40158e8d680a8553f6e81a3dc6512086d7be10eaa3c67de473be68895
+	source = winrun-0.1.1.tar.gz::https://github.com/xyvc-998/winrun/releases/download/v0.1.1/winrun-0.1.1.tar.gz
+	sha256sums = 9f623dc7cf5dc0008a3e9022ea981f7798a0e27facf026238d0a7a23f392b91b
 
 pkgname = winrun-installer
