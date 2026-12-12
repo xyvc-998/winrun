@@ -1,0 +1,19 @@
+pkgbase = winrun
+	pkgdesc = Identify, extract, or safely run Windows executables on Linux
+	pkgver = 0.1.0
+	pkgrel = 5
+	url = https://github.com/xyvc-998/winrun
+	arch = x86_64
+	license = MIT
+	license = Apache-2.0
+	makedepends = cargo
+	depends = wine
+	depends = bubblewrap
+	depends = 7zip
+	depends = innoextract
+	depends = msitools
+	depends = xdg-utils
+	source = winrun-0.1.0.tar.gz::https://github.com/xyvc-998/winrun/archive/refs/tags/v0.1.0.tar.gz
+	sha256sums = SKIP
+
+pkgname = winrun
