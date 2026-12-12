@@ -11,8 +11,8 @@ url="https://github.com/xyvc-998/winrun"
 license=("MIT" "Apache-2.0")
 depends=("wine" "bubblewrap" "7zip" "innoextract" "msitools" "xdg-utils")
 makedepends=("cargo")
-source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
-sha256sums=("SKIP") # pin after the first tagged release
+source=("$pkgname-$pkgver.tar.gz::$url/releases/download/v$pkgver/$pkgname-$pkgver.tar.gz")
+sha256sums=("5675b5f40158e8d680a8553f6e81a3dc6512086d7be10eaa3c67de473be68895") # winrun-0.1.0.tar.gz (make dist)
 
 build() {
     cd "$pkgname-$pkgver" || exit
