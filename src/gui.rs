@@ -31,9 +31,46 @@ enum Job {
 #[derive(Clone, Copy, PartialEq)]
 enum Tone {
     Good,
-    Warn,
     Bad,
     Info,
+}
+
+/// Strict black-and-white palette: pure-black canvas, white ink, grey
+/// hairlines. No hue anywhere — status meaning comes from words and glyphs,
+/// never from color.
+fn mono_visuals() -> egui::Visuals {
+    let black = Color32::BLACK;
+    let white = Color32::WHITE;
+    let mut v = egui::Visuals::dark();
+    v.panel_fill = black;
+    v.window_fill = Color32::from_gray(10);
+    v.extreme_bg_color = Color32::from_gray(14);
+    v.faint_bg_color = Color32::from_gray(18);
+    v.code.bg_color = Color32::from_gray(16);
+    v.text_edit_bg_color = Some(Color32::from_gray(16));
+    v.override_text_color = Some(Color32::from_gray(235));
+    v.hyperlink_color = white;
+    v.warn_fg_color = Color32::from_gray(200);
+    v.error_fg_color = white;
+    v.window_stroke = egui::Stroke::new(1.0, Color32::from_gray(70));
+    v.selection.bg_fill = Color32::from_gray(210);
+    v.selection.stroke = egui::Stroke::new(1.0, white);
+
+    v.widgets.noninteractive.bg_stroke = egui::Stroke::new(1.0, Color32::from_gray(55));
+    v.widgets.noninteractive.fg_stroke = egui::Stroke::new(1.0, Color32::from_gray(230));
+    v.widgets.inactive.bg_fill = Color32::from_gray(24);
+    v.widgets.inactive.weak_bg_fill = Color32::from_gray(24);
+    v.widgets.inactive.bg_stroke = egui::Stroke::new(1.0, Color32::from_gray(90));
+    v.widgets.inactive.fg_stroke = egui::Stroke::new(1.0, Color32::from_gray(240));
+    v.widgets.hovered.bg_fill = Color32::from_gray(40);
+    v.widgets.hovered.weak_bg_fill = Color32::from_gray(40);
+    v.widgets.hovered.bg_stroke = egui::Stroke::new(1.5, white);
+    v.widgets.hovered.fg_stroke = egui::Stroke::new(1.5, white);
+    v.widgets.active.bg_fill = white;
+    v.widgets.active.weak_bg_fill = white;
+    v.widgets.active.bg_stroke = egui::Stroke::new(1.5, white);
+    v.widgets.active.fg_stroke = egui::Stroke::new(1.5, black);
+    v
 }
 
 pub fn run(x11: bool) -> ExitCode {
@@ -75,6 +112,8 @@ struct App {
 
 impl App {
     fn new(cc: &eframe::CreationContext<'_>, x11: bool) -> Self {
+        // Strict monochrome: black canvas, white ink, grey hairlines.
+        cc.egui_ctx.set_visuals(mono_visuals());
         // Typographic hierarchy: readable defaults instead of egui's small ones.
         let theme = cc.egui_ctx.theme();
         cc.egui_ctx.style_mut_of(theme, |style| {
@@ -236,7 +275,7 @@ fn verdict_line(report: &Report) -> String {
         Engine::Nsis => "NSIS installer — extract (safe) or install (sandboxed)".into(),
         Engine::Inno => "Inno Setup installer — extract (safe) or install (sandboxed)".into(),
         Engine::InstallShield => {
-            "InstallShield installer — extraction unverified, install works via Wine".into()
+            "InstallShield installer — extract (7z, verified) or install (sandboxed)".into()
         }
         Engine::Unknown if report.clr => {
             ".NET program — install it; extraction does not apply".into()
@@ -250,20 +289,16 @@ fn verdict_tone(report: &Report) -> Tone {
         return Tone::Bad;
     }
     match report.engine {
-        Engine::Msi | Engine::Nsis | Engine::Inno => Tone::Good,
-        Engine::InstallShield => Tone::Warn,
+        Engine::Msi | Engine::Nsis | Engine::Inno | Engine::InstallShield => Tone::Good,
         Engine::Unknown => Tone::Info,
     }
 }
 
-const GOOD_GREEN: Color32 = Color32::from_rgb(46, 160, 67);
-
+/// Monochrome tone markers: the words ("Refused:", "Cannot…") carry the
+/// meaning — brightness alone never does.
 fn tone_color(ui: &egui::Ui, tone: Tone) -> Color32 {
     match tone {
-        // egui0.38 has no success_fg_color — a fixed, readable green.
-        Tone::Good => GOOD_GREEN,
-        Tone::Warn => ui.visuals().warn_fg_color,
-        Tone::Bad => ui.visuals().error_fg_color,
+        Tone::Good | Tone::Bad => Color32::WHITE,
         Tone::Info => ui.visuals().text_color(),
     }
 }
@@ -357,9 +392,13 @@ impl eframe::App for App {
             // Actions.
             ui.horizontal(|ui| {
                 let extract = ui.add(
-                    egui::Button::new(RichText::new("Extract — safe, never runs it").size(15.0))
-                        .min_size(Vec2::new(230.0, 44.0))
-                        .fill(ui.visuals().selection.bg_fill),
+                    egui::Button::new(
+                        RichText::new("Extract — safe, never runs it")
+                            .size(15.0)
+                            .color(Color32::BLACK),
+                    )
+                    .min_size(Vec2::new(230.0, 44.0))
+                    .fill(Color32::WHITE),
                 );
                 let install = ui.add(
                     egui::Button::new(RichText::new("Install — sandboxed").size(15.0))
@@ -389,8 +428,10 @@ impl eframe::App for App {
                             }
                             if ui
                                 .add(
-                                    egui::Button::new("Yes, install")
-                                        .fill(ui.visuals().selection.bg_fill),
+                                    egui::Button::new(
+                                        RichText::new("Yes, install").color(Color32::BLACK),
+                                    )
+                                    .fill(Color32::WHITE),
                                 )
                                 .clicked()
                             {
@@ -415,9 +456,13 @@ impl eframe::App for App {
                         );
                         ui.add_space(14.0);
                         let choose = ui.add(
-                            egui::Button::new(RichText::new("Choose file…").size(16.0))
-                                .min_size(Vec2::new(280.0, 50.0))
-                                .fill(ui.visuals().selection.bg_fill),
+                            egui::Button::new(
+                                RichText::new("Choose file…")
+                                    .size(16.0)
+                                    .color(Color32::BLACK),
+                            )
+                            .min_size(Vec2::new(280.0, 50.0))
+                            .fill(Color32::WHITE),
                         );
                         if choose.clicked()
                             && let Some(p) = rfd::FileDialog::new()
@@ -460,13 +505,13 @@ impl eframe::App for App {
             .show(ui, |ui| {
                 for line in &self.log {
                     let color = if line.starts_with('✗') {
-                        ui.visuals().error_fg_color
+                        Color32::WHITE
                     } else if line.starts_with('✓') {
-                        GOOD_GREEN
+                        Color32::from_gray(225)
                     } else if line.starts_with('>') {
-                        ui.visuals().strong_text_color()
+                        Color32::from_gray(200)
                     } else {
-                        ui.visuals().weak_text_color()
+                        Color32::from_gray(150)
                     };
                     ui.label(RichText::new(line).monospace().color(color));
                 }
@@ -484,12 +529,42 @@ fn wayland_tip(wayland: bool, x11: bool) -> Option<&'static str> {
 
 #[cfg(test)]
 mod tests {
-    use super::wayland_tip;
+    use super::{mono_visuals, wayland_tip};
 
     #[test]
     fn wayland_tip_hidden_in_x11_mode() {
         assert_eq!(wayland_tip(true, true), None);
         assert!(wayland_tip(true, false).is_some());
         assert_eq!(wayland_tip(false, false), None);
+    }
+
+    /// "Black and white" is a contract: nothing in the theme may carry a hue.
+    #[test]
+    fn mono_visuals_are_grayscale() {
+        let v = mono_visuals();
+        let mut colors = vec![
+            v.panel_fill,
+            v.window_fill,
+            v.faint_bg_color,
+            v.extreme_bg_color,
+            v.code.bg_color,
+            v.hyperlink_color,
+            v.warn_fg_color,
+            v.error_fg_color,
+            v.window_stroke.color,
+            v.widgets.inactive.bg_fill,
+            v.widgets.inactive.fg_stroke.color,
+            v.widgets.hovered.bg_stroke.color,
+            v.widgets.active.bg_fill,
+            v.widgets.active.fg_stroke.color,
+            v.selection.bg_fill,
+        ];
+        colors.extend(v.override_text_color);
+        for c in colors {
+            assert!(
+                c.r() == c.g() && c.g() == c.b(),
+                "theme color is not grayscale: {c:?}"
+            );
+        }
     }
 }

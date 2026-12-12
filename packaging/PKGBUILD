@@ -4,8 +4,8 @@
 # shellcheck disable=SC2034,SC2154 # makepkg sources this file; these vars are set by makepkg
 # Maintainer: xyvc <xyvc-998@users.noreply.github.com>
 pkgname=winrun-installer
-pkgver=0.1.1 # keep in sync with Cargo.toml
-pkgrel=2 # InstallShield extract/run verified; regression tests + docs
+pkgver=0.1.2 # keep in sync with Cargo.toml
+pkgrel=1 # monochrome GUI
 pkgdesc="Identify, extract, or safely run Windows executables on Linux"
 arch=("x86_64")
 url="https://github.com/xyvc-998/winrun"
@@ -14,7 +14,7 @@ conflicts=("winrun") # different project, same binary name — cannot coexist
 depends=("wine" "bubblewrap" "gtk3" "7zip" "innoextract" "msitools" "xdg-utils")
 makedepends=("cargo")
 source=("winrun-$pkgver.tar.gz::$url/releases/download/v$pkgver/winrun-$pkgver.tar.gz")
-sha256sums=("3cba25e36ded88ae4841e3c8705824c7d13e235c7419213f43939f4beb014ed8") # winrun-0.1.1.tar.gz (make dist)
+sha256sums=("ccbb09a6735fa0040a69fa9c062f172d70e73361202b6d311e904bd3db4e1b08") # winrun-0.1.2.tar.gz (make dist)
 
 prepare() {
     cd "winrun-$pkgver" || exit
